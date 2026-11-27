@@ -1,0 +1,1020 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<title>まねっこ あそび</title>
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#f6eddc;overscroll-behavior:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+canvas{display:block;width:100%;height:100%;touch-action:none}
+
+/* 支援者メニューを開く点（子どもからは目立たない） */
+#gear{position:fixed;top:12px;right:12px;width:44px;height:44px;border:none;border-radius:50%;background:transparent;padding:0;opacity:.2;cursor:pointer;transition:opacity .3s;z-index:5;overflow:hidden}
+#gear.hold{opacity:.7}
+#gearFill{position:absolute;left:0;right:0;bottom:0;height:0;background:rgba(74,100,66,.28);pointer-events:none;transition:height .25s ease-out}
+#gear.hold #gearFill{height:100%;transition:height 1.2s linear}
+#gear svg{position:relative;width:100%;height:100%;display:block}
+
+/* 大人が押すボタン（文字なし・うすい色・少し長く押すと反応） */
+#bar{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 16px);display:flex;align-items:center;gap:22px;z-index:4}
+#side{position:fixed;left:calc(env(safe-area-inset-left) + 14px);bottom:calc(env(safe-area-inset-bottom) + 16px);display:flex;gap:10px;z-index:4}
+.hb{position:relative;border:none;background:rgba(255,253,248,.55);border-radius:50%;padding:0;cursor:pointer;opacity:.5;overflow:hidden;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+.hb.big{width:84px;height:84px;opacity:.62}
+.hb.mid{width:60px;height:60px}
+.hb.sm{width:46px;height:46px;opacity:.36;background:transparent}
+.hb svg{position:relative;width:100%;height:100%;display:block;pointer-events:none}
+.hb .fill{position:absolute;inset:0;border-radius:50%;background:rgba(74,100,66,.22);transform:scale(0);pointer-events:none}
+.hb.pressing{opacity:.85}
+.hb.pressing .fill{transform:scale(1);transition:transform .3s linear}
+.hb.done .fill{background:rgba(242,193,78,.45);transform:scale(1)}
+.hb[aria-pressed="true"]{opacity:.8;background:rgba(58,51,38,.08)}
+#freezeBtn .play{display:none}
+#freezeBtn[aria-pressed="true"] .play{display:block}
+#freezeBtn[aria-pressed="true"] .pause{display:none}
+@media (max-width:420px){ #bar{gap:14px} .hb.big{width:74px;height:74px} .hb.mid{width:54px;height:54px} #bar{left:auto;right:calc(env(safe-area-inset-right) + 12px);transform:none} }
+
+/* 説明（支援者用） */
+#intro{position:fixed;inset:0;z-index:12;display:flex;align-items:flex-start;justify-content:center;padding:24px;background:rgba(246,237,220,.97);transition:opacity .5s ease;overflow:auto}
+#intro.hide{opacity:0;pointer-events:none}
+#intro .card{margin:auto;max-width:560px;width:100%;display:flex;flex-direction:column;gap:12px;font-family:'Hiragino Sans','Hiragino Kaku Gothic ProN',system-ui,sans-serif;color:#3a3326}
+#intro h1{font-size:22px;margin:0;font-weight:700}
+#intro h2{font-size:15px;margin:6px 0 0;font-weight:700;color:#5a5040}
+#intro p{font-size:16px;line-height:1.7;margin:0}
+#intro ol,#intro ul{margin:0;padding-left:1.4em;font-size:16px;line-height:1.7}
+#intro .note{font-size:13px;line-height:1.6;color:#6e6552}
+#intro button{align-self:flex-start;font:inherit;font-size:17px;min-height:52px;padding:0 28px;border-radius:12px;border:none;background:#4a6442;color:#fff;cursor:pointer}
+
+/* 支援者メニュー */
+#panel{position:fixed;inset:0;background:rgba(40,36,28,.38);display:none;align-items:center;justify-content:center;padding:16px;z-index:10}
+#panel.open{display:flex}
+.sheet{background:#fbf7ee;border-radius:20px;padding:22px 20px;width:100%;max-width:460px;max-height:92vh;overflow:auto;display:flex;flex-direction:column;gap:16px;font-family:'Hiragino Sans','Hiragino Kaku Gothic ProN',system-ui,sans-serif;color:#3a3326;box-shadow:0 8px 24px rgba(0,0,0,.14)}
+.sheet h1{font-size:19px;margin:0;font-weight:700}
+.note{font-size:13px;line-height:1.6;margin:0;color:#6e6552}
+.row{display:flex;flex-direction:column;gap:8px}
+.row h2{font-size:14px;margin:0;color:#5a5040;font-weight:600}
+.opts{display:grid;grid-template-columns:repeat(auto-fit,minmax(68px,1fr));gap:8px}
+.opt{font:inherit;font-size:16px;min-height:50px;padding:6px 8px;border-radius:12px;border:1.5px solid #cdbf9f;background:#fffdf8;color:#3a3326;cursor:pointer}
+.opt[aria-pressed="true"]{background:#4a6442;border-color:#4a6442;color:#fff}
+.opt.wide{grid-column:1/-1}
+.sheet .close{font:inherit;font-size:16px;min-height:52px;border-radius:12px;border:none;background:#8a8270;color:#fff;cursor:pointer}
+button:focus-visible{outline:3px solid #e0b24a;outline-offset:2px}
+.opts.four{grid-template-columns:repeat(4,1fr)}
+.opts.three{grid-template-columns:repeat(3,1fr)}
+.opts.five{grid-template-columns:repeat(5,1fr)}
+.group{display:flex;flex-direction:column;gap:12px;padding:14px 14px 16px;border-radius:16px;background:#f4ecda}
+.group > h2{font-size:13px;margin:0;color:#7a6e55;font-weight:700;letter-spacing:.06em}
+.row h3{font-size:14px;margin:0;color:#5a5040;font-weight:600}
+[data-only]{display:none}
+[data-only].on{display:flex}
+.more{font:inherit;display:flex;align-items:center;gap:10px;min-height:52px;padding:8px 14px;border-radius:14px;border:1.5px dashed #cdbf9f;background:transparent;color:#3a3326;cursor:pointer;text-align:left}
+.more .caret{display:inline-block;font-size:14px;transition:transform .2s}
+.more[aria-expanded="true"] .caret{transform:rotate(90deg)}
+.more b{font-size:16px;font-weight:700}
+.more small{display:block;font-size:12px;color:#7a6e55;line-height:1.4}
+.more small.mark{color:#4a6442;font-weight:600}
+#more{display:none;flex-direction:column;gap:14px}
+#more.open{display:flex}
+.foot{display:grid;grid-template-columns:1fr 1.6fr;gap:10px;margin-top:4px}
+.undo{font:inherit;font-size:15px;min-height:52px;border-radius:12px;border:1.5px solid #cdbf9f;background:#fffdf8;color:#3a3326;cursor:pointer}
+.undo:disabled{opacity:.4;cursor:default}
+.opt,.undo{white-space:nowrap}
+.opt.ic{display:flex;flex-direction:column;align-items:center;gap:4px;padding:8px 2px;min-height:64px;font-size:13px}
+.opt.ic svg{width:30px;height:24px;display:block;stroke:currentColor;fill:none;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.sw{display:inline-block;width:22px;height:22px;border-radius:50%;border:1.5px solid rgba(58,51,38,.35);vertical-align:middle}
+.stat{font-size:14px;line-height:1.6;margin:0;padding:8px 12px;border-radius:10px;background:#fffdf8;border:1.5px solid #e2d6bb}
+@media (max-width:440px){
+  #panel{padding:8px}
+  .sheet{padding:18px 12px;gap:14px}
+  .group{padding:12px 10px 14px}
+  .opt{padding:6px 2px}
+  .opt.ic{font-size:12px}
+}
+@media (max-width:350px){ .group .opt, #more .opt, .undo{font-size:14px} .foot{grid-template-columns:1fr 1.3fr} }
+</style>
+</head>
+<body>
+
+<canvas id="stage" aria-label="画面の人がポーズをする。大人と子どもが並んで、まねをする画面"></canvas>
+
+<div id="intro" role="dialog" aria-labelledby="introTitle">
+  <div class="card">
+    <h1 id="introTitle">まねっこ あそび（支援者用の説明）</h1>
+    <p>画面の人がポーズをします。<b>大人と子どもが、画面の前に横に並んで</b>、一緒にまねをする遊びです。正しくまねできたかは問いません。<b>見本を見て、体を動かそうとしたこと</b>を大切にします。</p>
+    <h2>すすめ方（本物 → 画面 → 本物）</h2>
+    <ol>
+      <li>まず本物で：向かい合って、子どもの手の下から手のひらを合わせてパンパンとたたく、足をトントンと合わせる、などで、大人の体に気づかせます（手合わせ・足合わせは、画面では行いません）。</li>
+      <li>画面で：端末を子どもの目の高さに立てて置き、子どもの横に並びます。画面の人を見て、大人も一緒にまねします。「バンザイしてごらん」など、言葉も添えます。まねしようとしたら「できた」を押します。</li>
+      <li>もう一度本物で：画面で見た動きを、大人と一緒にもう一度します。</li>
+    </ol>
+    <h2>場面</h2>
+    <ul>
+      <li><b>からだ</b>：バンザイ、両手を横、両手を前、頭をさわる、肩に手をつける。</li>
+      <li><b>て・ゆび</b>：グー、パー、チョキ、指さし。手が大きく見えます。</li>
+      <li><b>かお</b>：首をふる、目をとじる、口をあける、舌を出す。顔が大きく見えます。</li>
+      <li><b>ちがう かたち</b>：グーとパー、片手上・片手横、片手前・片手横。はじめは後ろ姿で見せます。</li>
+      <li><b>たいそう</b>：曲に合わせて、ポーズが順に変わります。</li>
+    </ul>
+    <h2>ボタン（大人が押します）</h2>
+    <ul>
+      <li>画面の下の3つ：<b>もう一回</b>（同じポーズを、もう一度はじめから）／<b>できた</b>（まん中の大きなボタン。人が喜び、星とやわらかい音）／<b>つぎ</b>（次のポーズ）。子どもが軽く触れても進まないように、<b>少し長く押す（約0.3秒）</b>と反応します。</li>
+      <li>左下：とめる（動きと音をすぐ止める）・おしまい（終わりの合図）。</li>
+      <li>たいそう以外は、「つぎ」を押すまで同じポーズのままです。子どものペースで進めてください。</li>
+    </ul>
+    <h2>気をつけること</h2>
+    <ul>
+      <li>向かい合うと、手や足の向き・動きの方向が逆になりやすいので、子どもの横に並んで見ます。手の向きがそろいにくいときは、メニューで「後ろ姿」にします。</li>
+      <li>子どもが画面ばかり見て体が動かないときは、大人が子どもの正面や、少し離れた所で見本を見せます。子どもの様子を見ながら、見本の位置を変えてください。</li>
+      <li>かお：できないときは、子どものその部分（口、目など）にそっと触れて、どこを動かせばよいか知らせます。首は、ゆっくり小さくふります。</li>
+      <li>立って行うときは、大人が支えられる位置で。ふらつくとき、疲れたとき、嫌がるときは、すぐに止めます。</li>
+      <li>設定は、右上の点を1秒ほど長押しすると開きます。カメラもマイクも使いません。名前や記録も保存しません。</li>
+    </ul>
+    <p class="note">参考：療育の実践書（「動作模倣」の課題を参考にした）。この内容は、同書の考え方をもとに、私たちが画面用に解釈した試作です。</p>
+    <button id="introBtn" type="button">はじめる</button>
+  </div>
+</div>
+
+<div id="side">
+  <button id="freezeBtn" class="hb sm" aria-pressed="false" aria-label="とめる／再開（支援者用）" title="とめる">
+    <svg class="pause" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="5" width="4.5" height="14" rx="1.5" fill="#3a3326"/><rect x="13.5" y="5" width="4.5" height="14" rx="1.5" fill="#3a3326"/></svg>
+    <svg class="play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5l11 7-11 7z" fill="#3a3326"/></svg>
+  </button>
+  <button id="duskBtn" class="hb sm" aria-pressed="false" aria-label="おしまいの合図（支援者用）" title="おしまい">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 16a7 7 0 0 1 14 0" fill="none" stroke="#3a3326" stroke-width="2" stroke-linecap="round"/><path d="M2 19.5h20" stroke="#3a3326" stroke-width="2" stroke-linecap="round"/><path d="M12 5v2.5M5.5 8l1.7 1.7M18.5 8l-1.7 1.7" stroke="#3a3326" stroke-width="2" stroke-linecap="round"/></svg>
+  </button>
+</div>
+
+<div id="bar">
+  <button id="againBtn" class="hb mid" data-act="again" aria-label="もう一回（少し長く押す）" title="もう一回">
+    <span class="fill"></span>
+    <svg viewBox="0 0 48 48" aria-hidden="true"><path d="M33 17a11 11 0 1 0 3 9" fill="none" stroke="#3a3326" stroke-width="3" stroke-linecap="round"/><path d="M34 10v8h-8" fill="none" stroke="#3a3326" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+  </button>
+  <button id="goodBtn" class="hb big" data-act="good" aria-label="できた（少し長く押す）" title="できた">
+    <span class="fill"></span>
+    <svg viewBox="0 0 48 48" aria-hidden="true"><g fill="none" stroke="#c98a2a" stroke-width="2.4"><circle cx="24" cy="24" r="9"/><path d="M24 9.5c3 0 4.5 3 4.2 5.4M36.5 16.8c1.5 2.6-.3 5.4-2.5 6.4M36.5 31.2c-1.5 2.6-4.8 2.6-6.8 1.2M24 38.5c-3 0-4.5-3-4.2-5.4M11.5 31.2c-1.5-2.6.3-5.4 2.5-6.4M11.5 16.8c1.5-2.6 4.8-2.6 6.8-1.2" stroke-linecap="round"/></g><path d="M19.5 24.5l3.3 3.3 6-6.6" fill="none" stroke="#c98a2a" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+  </button>
+  <button id="nextBtn" class="hb mid" data-act="next" aria-label="つぎ（少し長く押す）" title="つぎ">
+    <span class="fill"></span>
+    <svg viewBox="0 0 48 48" aria-hidden="true"><path d="M17 13l12 11-12 11" fill="none" stroke="#3a3326" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+  </button>
+</div>
+
+<button id="gear" aria-label="支援者メニュー（長押し）" title="長押しで支援者メニュー">
+  <span id="gearFill"></span>
+  <svg viewBox="0 0 44 44" aria-hidden="true"><circle cx="13" cy="22" r="3" fill="#3a3326"/><circle cx="22" cy="22" r="3" fill="#3a3326"/><circle cx="31" cy="22" r="3" fill="#3a3326"/></svg>
+</button>
+
+<input id="fileIn" type="file" accept="audio/*,.mp3,.m4a,.aac,.wav" multiple hidden>
+
+<div id="panel" role="dialog" aria-modal="true" aria-labelledby="ptitle">
+  <div class="sheet">
+    <h1 id="ptitle">支援者メニュー</h1>
+    <p class="note">押すとすぐに変わります。画面のボタンは大人が押します。カメラもマイクも使いません。名前や記録は保存しません。</p>
+
+    <div class="row">
+      <h2>場面</h2>
+      <div class="opts five">
+        <button class="opt ic" data-set="scene" data-v="karada"><svg viewBox="0 0 30 24"><circle cx="15" cy="7" r="3"/><path d="M15 10v8M15 18l-3 5M15 18l3 5M15 12l-7-8M15 12l7-8"/></svg><span>からだ</span></button>
+        <button class="opt ic" data-set="scene" data-v="te"><svg viewBox="0 0 30 24"><path d="M9 22v-9M9 13V5M12 13V3M15 13V4M18 13V6M9 22h8a3 3 0 0 0 3-3v-6l3-4"/></svg><span>て・ゆび</span></button>
+        <button class="opt ic" data-set="scene" data-v="kao"><svg viewBox="0 0 30 24"><circle cx="15" cy="12" r="9"/><path d="M11 10h.01M19 10h.01M11 15c2 2 6 2 8 0"/></svg><span>かお</span></button>
+        <button class="opt ic" data-set="scene" data-v="chigau"><svg viewBox="0 0 30 24"><circle cx="15" cy="8" r="3"/><path d="M15 11v8M15 13V2M15 13l9 0"/></svg><span>ちがう<br>かたち</span></button>
+        <button class="opt ic" data-set="scene" data-v="taiso"><svg viewBox="0 0 30 24"><path d="M9 19V6l12-3v13"/><circle cx="7" cy="19" r="2.5"/><circle cx="19" cy="16" r="2.5"/></svg><span>たいそう</span></button>
+      </div>
+    </div>
+
+    <section class="group" aria-labelledby="gScene">
+      <h2 id="gScene">この場面</h2>
+      <div class="row" data-only="karada te chigau taiso">
+        <h3>見本の向き</h3>
+        <div class="opts">
+          <button class="opt" data-set="view" data-v="front">正面</button>
+          <button class="opt" data-set="view" data-v="back">後ろ姿</button>
+        </div>
+        <p class="note">後ろ姿にすると、画面の人の右手が画面の右に来て、手の甲が見えます。子どもと同じ向きになるので、左右や手の向きがそろいやすくなります。場面ごとに覚えます（ちがう かたちは、はじめは後ろ姿）。</p>
+      </div>
+      <div class="row" data-only="kao">
+        <p class="note">かおは、正面だけです。</p>
+      </div>
+      <div class="row" data-only="karada te kao chigau">
+        <h3>ポーズの順</h3>
+        <div class="opts">
+          <button class="opt" data-set="order" data-v="book">決まった順</button>
+          <button class="opt" data-set="order" data-v="rand">ばらばら</button>
+        </div>
+      </div>
+      <div class="row" data-only="taiso">
+        <h3>たいそうの速さ</h3>
+        <div class="opts">
+          <button class="opt" data-set="tspd" data-v="slow">ゆっくり</button>
+          <button class="opt" data-set="tspd" data-v="mid">ふつう</button>
+        </div>
+        <p class="note">1つのポーズの長さ：ゆっくり約4秒、ふつう約3秒。</p>
+      </div>
+      <div class="row" data-only="taiso">
+        <h3>たいそうの曲</h3>
+        <div class="opts three">
+          <button class="opt" data-set="music" data-v="built">内蔵の曲</button>
+          <button class="opt" data-set="music" data-v="file">選んだ曲</button>
+          <button class="opt" data-set="music" data-v="none">曲なし</button>
+        </div>
+        <p class="note">内蔵の曲は、このアプリのために作った短い曲です（歌詞なし）。手遊び歌は、大人が声で歌ってください。</p>
+        <button id="pickBtn" class="opt wide" type="button">端末の中の曲を選ぶ（いくつでも）</button>
+        <p id="fileStat" class="stat" role="status">選んだ曲はありません</p>
+        <button id="clearBtn" class="opt wide" type="button">選んだ曲を消す</button>
+        <p class="note">選んだ曲は、この画面の中だけで流れます。保存も送信もしません。配信サービスの曲は流れないことがあります（mp3・m4a がおすすめ）。</p>
+      </div>
+      <div class="row" data-only="taiso">
+        <h3>ポーズが変わるときの合図の音（曲なしのとき）</h3>
+        <div class="opts">
+          <button class="opt" data-set="cue" data-v="on">あり</button>
+          <button class="opt" data-set="cue" data-v="off">なし</button>
+        </div>
+      </div>
+    </section>
+
+    <button id="moreBtn" class="more" type="button" aria-expanded="false" aria-controls="more">
+      <span class="caret" aria-hidden="true">▸</span>
+      <span><b>くわしく</b><small>場面の説明・お祝い・音・肌の色・説明</small><small id="moreMark" class="mark"></small></span>
+    </button>
+    <div id="more">
+      <div class="row" data-only="karada"><p class="note">腕を使った大きなまね。バンザイ、両手を横、両手を前、頭をさわる、肩に手をつける。</p></div>
+      <div class="row" data-only="te"><p class="note">手指を使った小さなまね。グー、パー、チョキ、指さし。手を大きく見せます。</p></div>
+      <div class="row" data-only="kao"><p class="note">自分では見えない所のまね。首をふる、目をとじる、口をあける、舌を出す。できないときは、子どものその部分にそっと触れて、どこを動かせばよいか知らせます。</p></div>
+      <div class="row" data-only="chigau"><p class="note">左右の形がちがうまね。グーとパー、片手上・片手横、片手前・片手横。</p></div>
+      <div class="row" data-only="taiso"><p class="note">曲に合わせて、ポーズが順に変わります。正確なまねは求めません。見本を見て、体を動かそうとする気持ちを大切にします。</p></div>
+      <div class="row">
+        <h3>お祝いの強さ</h3>
+        <div class="opts four">
+          <button class="opt" data-set="cel" data-v="none">なし</button>
+          <button class="opt" data-set="cel" data-v="soft">控えめ</button>
+          <button class="opt" data-set="cel" data-v="mid">ふつう</button>
+          <button class="opt" data-set="cel" data-v="big">派手</button>
+        </div>
+        <p class="note">「できた」を押したときの、星・紙吹雪・音の大きさです。人が喜ぶ様子は、いつも出ます。</p>
+      </div>
+      <div class="row">
+        <h3>音</h3>
+        <div class="opts four">
+          <button class="opt" data-set="vol" data-v="0">なし</button>
+          <button class="opt" data-set="vol" data-v="15">小</button>
+          <button class="opt" data-set="vol" data-v="30">中</button>
+          <button class="opt" data-set="vol" data-v="45">大</button>
+        </div>
+      </div>
+      <div class="row">
+        <h3>肌の色</h3>
+        <div class="opts three">
+          <button class="opt" data-set="skin" data-v="a" aria-label="肌の色1"><span class="sw" style="background:#f1cfae"></span></button>
+          <button class="opt" data-set="skin" data-v="b" aria-label="肌の色2"><span class="sw" style="background:#d9a77c"></span></button>
+          <button class="opt" data-set="skin" data-v="c" aria-label="肌の色3"><span class="sw" style="background:#9c6b4a"></span></button>
+        </div>
+      </div>
+      <button id="introAgainBtn" class="opt wide" type="button">説明をもう一度見る</button>
+    </div>
+
+    <div class="foot">
+      <button id="undoBtn" class="undo" type="button" disabled>もとにもどす</button>
+      <button id="closeBtn" class="close" type="button">とじる</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const cv = $('stage'), ctx = cv.getContext('2d');
+let W = 0, H = 0, DPR = 1, paper = null, U = 100;
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const rnd = (a, b) => a + Math.random() * (b - a);
+const lerp = (a, b, u) => a + (b - a) * u;
+const ease = u => u < 0.5 ? 2 * u * u : 1 - Math.pow(-2 * u + 2, 2) / 2;
+const jit = i => ((((Math.sin(i * 12.9898) * 43758.5453) % 1) + 1) % 1) * 2 - 1;
+const mid = (a, b) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
+const TAU = Math.PI * 2, PI = Math.PI;
+
+function makePaper(){
+  paper = document.createElement('canvas');
+  paper.width = Math.round(W * DPR); paper.height = Math.round(H * DPR);
+  const p = paper.getContext('2d'); p.scale(DPR, DPR);
+  for (let i = 0; i < 900; i++){
+    p.fillStyle = Math.random() < 0.5 ? 'rgba(120,96,60,.05)' : 'rgba(255,255,255,.18)';
+    const s = Math.random() * 2.2 + 0.6;
+    p.fillRect(Math.random() * W, Math.random() * H, s, s);
+  }
+  for (let i = 0; i < 70; i++){
+    const x = Math.random() * W, y = Math.random() * H, l = 8 + Math.random() * 22, a = Math.random() * PI;
+    p.strokeStyle = Math.random() < 0.6 ? 'rgba(120,96,60,.05)' : 'rgba(255,255,255,.22)';
+    p.lineWidth = 0.6 + Math.random() * 0.6;
+    p.beginPath(); p.moveTo(x, y);
+    p.quadraticCurveTo(x + Math.cos(a) * l * 0.5 + 2, y + Math.sin(a) * l * 0.5 - 2, x + Math.cos(a) * l, y + Math.sin(a) * l);
+    p.stroke();
+  }
+}
+function resize(){
+  DPR = Math.min(window.devicePixelRatio || 1, 2);
+  W = window.innerWidth; H = window.innerHeight;
+  cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR);
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  U = Math.min(W, H);
+  makePaper();
+}
+window.addEventListener('resize', resize);
+
+// ---- 設定（保存しない）----
+const S = { scene: 'karada', order: 'book', tspd: 'slow', music: 'built', cue: 'on', cel: 'soft', vol: 30, sound: true, skin: 'a',
+            views: { karada: 'front', te: 'front', kao: 'front', chigau: 'back', taiso: 'front' } };
+const SKIN = { a: '#f1cfae', b: '#d9a77c', c: '#9c6b4a' };
+const HAIR = '#5a3e2a', SHIRT = '#8fc08a', PANTS = '#7097c2', SHOE = '#8a6a4a';
+const EDGE = 'rgba(90,64,40,.30)';
+let frozen = false, dusk = 0, duskT = 0, duskApplied = 0, T = 0;
+
+// ---- 音（Web Audio）。やわらかく、急に大きくならない ----
+let AC = null, master = null, musicBus = null;
+function masterTarget(){ return (S.sound && !frozen) ? (S.vol / 100) * (1 - 0.4 * dusk) : 0; }
+function applyVol(){
+  if (AC && master) master.gain.setTargetAtTime(masterTarget(), AC.currentTime, 0.08);
+  if (audioEl) audioEl.volume = clamp(masterTarget() * 1.6, 0, 1);
+}
+function ensureAC(){
+  if (AC){ if (AC.state === 'suspended') AC.resume(); return; }
+  const C = window.AudioContext || window.webkitAudioContext; if (!C) return;
+  AC = new C();
+  master = AC.createGain(); master.gain.value = 0;
+  const lp = AC.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 5200;
+  master.connect(lp); lp.connect(AC.destination);
+  musicBus = AC.createGain(); musicBus.gain.value = 0.8; musicBus.connect(master);
+  applyVol();
+}
+function ping(f, g, dec, partial, when, dest){
+  if (!AC || !master) return;
+  const t = when || AC.currentTime;
+  [[1, g], [partial || 2.4, g * 0.22]].forEach(([m, gg]) => {
+    const o = AC.createOscillator(), gn = AC.createGain();
+    o.type = 'sine'; o.frequency.value = f * m;
+    gn.gain.setValueAtTime(0.0001, t);
+    gn.gain.linearRampToValueAtTime(gg, t + 0.012);
+    gn.gain.exponentialRampToValueAtTime(0.0001, t + (m === 1 ? dec : dec * 0.5));
+    o.connect(gn); gn.connect(dest || master);
+    o.start(t); o.stop(t + dec + 0.05);
+  });
+}
+const BELL = [784, 880, 988, 1175, 1319, 1175, 988, 880];
+function cueSound(){ ping(659, 0.05, 0.5, 3.0); }
+
+// ---- 内蔵の曲（このアプリのために作った、歌詞のない短い曲）----
+// 1小節＝4拍＝ポーズ1つ。8分音符で並べる。8小節でひとまわり。
+const NOTE = { C4: 261.6, D4: 293.7, E4: 329.6, G4: 392.0, A4: 440.0, C5: 523.3, D5: 587.3, E5: 659.3,
+               C3: 130.8, F3: 174.6, G3: 196.0, A2: 110.0 };
+const MEL = [
+  'E4','','G4','','A4','','G4','',   'E4','','D4','','C4','','','',
+  'D4','','E4','','G4','','A4','',   'G4','','E4','','D4','','','',
+  'C5','','A4','','G4','','E4','',   'G4','','A4','','G4','','','',
+  'E4','','G4','','D4','','E4','',   'C4','','','','','','',''
+];
+const BASS = ['C3', 'A2', 'F3', 'G3', 'C3', 'F3', 'G3', 'C3'];
+function playStep(step, when){
+  if (!AC || S.music !== 'built') return;
+  const i = step % MEL.length;
+  const m = MEL[i];
+  if (m) ping(NOTE[m], 0.075, 0.9, 3.0, when, musicBus);
+  if (i % 8 === 0) ping(NOTE[BASS[(i / 8) | 0]], 0.09, 1.6, 2.0, when, musicBus);
+  if (i % 8 === 4) ping(NOTE[BASS[(i / 8) | 0]] * 1.5, 0.045, 1.0, 2.0, when, musicBus);
+}
+
+// ---- 選んだ曲（端末の中だけ。保存も送信もしない）----
+let files = [], fileIdx = 0, audioEl = null;
+function fileStat(){
+  $('fileStat').textContent = files.length ? '選んだ曲：' + files.length + '曲（順番に流れます）' : '選んだ曲はありません';
+}
+function stopFile(){ if (audioEl){ audioEl.pause(); } }
+function playFile(){
+  if (!files.length) return;
+  if (!audioEl){
+    audioEl = new Audio();
+    audioEl.addEventListener('ended', () => { fileIdx = (fileIdx + 1) % files.length; audioEl.src = files[fileIdx].url; audioEl.play().catch(() => {}); });
+  }
+  if (!audioEl.src || !files.some(f => f.url === audioEl.src)) audioEl.src = files[fileIdx % files.length].url;
+  applyVol();
+  audioEl.play().catch(() => {});
+}
+function clearFiles(){ stopFile(); files.forEach(f => URL.revokeObjectURL(f.url)); files = []; fileIdx = 0; if (audioEl){ audioEl.removeAttribute('src'); } fileStat(); }
+$('fileIn').addEventListener('change', e => {
+  [...e.target.files].forEach(f => files.push({ name: f.name, url: URL.createObjectURL(f) }));
+  e.target.value = '';
+  fileStat();
+  if (files.length && S.music !== 'file'){ pushUndo('music', S.music); S.music = 'file'; markOpts(); }
+  syncMusic();
+});
+function musicWanted(){ return live() && S.scene === 'taiso' && S.music === 'file' && files.length > 0; }
+function syncMusic(){
+  if (musicWanted()){ if (!audioEl || audioEl.paused) playFile(); }
+  else stopFile();
+}
+
+// ---- 共通の絵 ----
+function rrect(x, y, w, h, r){
+  r = Math.min(r, w / 2, h / 2);
+  ctx.beginPath();
+  ctx.moveTo(x + r, y); ctx.lineTo(x + w - r, y); ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+  ctx.lineTo(x + w, y + h - r); ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+  ctx.lineTo(x + r, y + h); ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+  ctx.lineTo(x, y + r); ctx.quadraticCurveTo(x, y, x + r, y);
+  ctx.closePath();
+}
+function smoothClosed(pts){
+  const n = pts.length, m0 = mid(pts[n - 1], pts[0]);
+  ctx.beginPath(); ctx.moveTo(m0.x, m0.y);
+  for (let i = 0; i < n; i++){ const p = pts[i], q = pts[(i + 1) % n], m = mid(p, q); ctx.quadraticCurveTo(p.x, p.y, m.x, m.y); }
+  ctx.closePath();
+}
+function shade(hex, k){
+  const n = parseInt(hex.slice(1), 16);
+  let r = n >> 16, g = (n >> 8) & 255, b = n & 255;
+  const f = c => Math.round(k < 0 ? c * (1 + k) : c + (255 - c) * k);
+  return 'rgb(' + f(r) + ',' + f(g) + ',' + f(b) + ')';
+}
+function dotC(x, y, r, c){ ctx.fillStyle = c; ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill(); }
+
+// ---- お祝い（他のアプリと同じ）----
+const fx = [];
+let flashA = 0;
+const FXCOL = ['#f2c14e', '#ee8d8d', '#8fc0e2', '#9fd1a8', '#c3a8e0', '#fbe19a'];
+const CEL = {
+  none: { n: 0,  rings: 0, flash: 0,   bells: 0, sz: 1 },
+  soft: { n: 24, rings: 0, flash: 0,   bells: 3, sz: 0.7 },
+  mid:  { n: 48, rings: 0, flash: 0,   bells: 5, sz: 0.85 },
+  big:  { n: 90, rings: 3, flash: 0.5, bells: 8, sz: 1 }
+};
+function burst(cx, cy, R){
+  const C = CEL[S.cel] || CEL.soft; if (!C.n && !C.rings) return;
+  flashA = C.flash;
+  for (let i = 0; i < C.n; i++){
+    const a = Math.random() * TAU, sp = U * (0.35 + Math.random() * 1.1) * C.sz;
+    fx.push({ k: i % 3 === 0 ? 'star' : 'conf', x: cx, y: cy, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - U * 0.5 * C.sz, r: U * (0.012 + Math.random() * 0.018) * C.sz, rot: Math.random() * 6, spin: (Math.random() - 0.5) * 12, col: FXCOL[i % FXCOL.length], t: 0, life: 2.2 + Math.random() * 0.9 });
+  }
+  for (let i = 0; i < C.rings; i++) fx.push({ k: 'ring', x: cx, y: cy, R0: R * (0.5 + i * 0.15), t: -i * 0.22, life: 1.2, col: FXCOL[i * 2] });
+}
+function cheer(x, y, R){
+  const C = CEL[S.cel] || CEL.soft;
+  if (C.bells) [0, 2, 4, 5, 7, 4, 2, 0].slice(0, C.bells).forEach((k, i) => setTimeout(() => ping(BELL[k], 0.06, 1.1, 2.76), i * 110));
+  burst(x, y, R);
+}
+function updFx(dt){
+  flashA = Math.max(0, flashA - dt * 1.8);
+  for (let i = fx.length - 1; i >= 0; i--){
+    const f = fx[i]; f.t += dt;
+    if (f.t > f.life){ fx.splice(i, 1); continue; }
+    if (f.k !== 'ring' && f.t > 0){ f.vy += U * 1.4 * dt; f.vx *= Math.exp(-dt * 1.2); f.vy *= Math.exp(-dt * 0.8); f.x += f.vx * dt; f.y += f.vy * dt; f.rot += f.spin * dt; }
+  }
+}
+function drawFx(){
+  if (flashA > 0.01){ ctx.fillStyle = 'rgba(255,244,210,' + (0.5 * flashA).toFixed(3) + ')'; ctx.fillRect(0, 0, W, H); }
+  fx.forEach(f => {
+    if (f.t < 0) return;
+    const u = f.t / f.life;
+    if (f.k === 'ring'){
+      const rr = f.R0 + (Math.max(W, H) * 0.5 - f.R0) * (1 - Math.pow(1 - u, 3));
+      ctx.beginPath(); ctx.arc(f.x, f.y, rr, 0, TAU); ctx.strokeStyle = f.col; ctx.globalAlpha = (1 - u) * 0.9; ctx.lineWidth = U * 0.03 * (1 - u) + 2; ctx.stroke(); ctx.globalAlpha = 1;
+      return;
+    }
+    ctx.save(); ctx.globalAlpha = Math.max(0, 1 - Math.pow(u, 2.2)); ctx.translate(f.x, f.y); ctx.rotate(f.rot);
+    if (f.k === 'conf'){ ctx.fillStyle = f.col; ctx.fillRect(-f.r * 0.5, -f.r * 0.9, f.r, f.r * 1.8); }
+    else {
+      ctx.beginPath();
+      for (let i = 0; i < 8; i++){ const a = i * PI / 4, rr = i % 2 ? f.r * 0.45 : f.r * 1.3; i ? ctx.lineTo(Math.cos(a) * rr, Math.sin(a) * rr) : ctx.moveTo(Math.cos(a) * rr, Math.sin(a) * rr); }
+      ctx.closePath(); ctx.fillStyle = '#f2c14e'; ctx.fill();
+    }
+    ctx.restore();
+  });
+}
+
+// ---- 背景のにじみ ----
+const WASH = [
+  { x: 0.16, y: 0.22, r: 0.32, c: 'rgba(246,190,204,.16)', k: 31 },
+  { x: 0.86, y: 0.28, r: 0.28, c: 'rgba(184,226,206,.18)', k: 47 },
+  { x: 0.50, y: 0.92, r: 0.40, c: 'rgba(176,212,236,.14)', k: 59 }
+];
+function drawWash(){
+  for (const w of WASH){
+    const R0 = Math.min(W, H) * w.r, n = 26, pts = [];
+    for (let i = 0; i < n; i++){
+      const a = i / n * TAU, rr = R0 * (1 + jit(w.k + i) * 0.14 + jit(w.k * 2 + i * 3) * 0.04);
+      pts.push({ x: W * w.x + Math.cos(a) * rr, y: H * w.y + Math.sin(a) * rr });
+    }
+    smoothClosed(pts); ctx.fillStyle = w.c; ctx.fill();
+  }
+}
+
+// =====================================================================
+// ---- 人（正面・後ろ姿）。かお からだ あそびと同じ服の色 ----
+// 人の座標：腰＝(0,0)、下が＋。頭から足まで約1。
+// 角度 a の向き＝(sin a, cos a)。0＝真下、π/2＝画面の右、π＝真上。
+const dir = a => ({ x: Math.sin(a), y: Math.cos(a) });
+const SH_X = 0.13, SH_Y = -0.34, L1 = 0.155, L2 = 0.145, HEAD_Y = -0.49, HEAD_R = 0.12;
+
+// 2本の骨の届く角度。ひじが外（+x）に出るほうを選ぶ（右腕として計算し、左は左右反転）
+function ikOut(px, py){
+  const hx = SH_X, hy = SH_Y;
+  const dx = px - hx, dy = py - hy, d = clamp(Math.hypot(dx, dy), 1e-3, L1 + L2 - 1e-3);
+  const phi = Math.atan2(dx, dy), k = Math.acos(clamp((L1 * L1 + d * d - L2 * L2) / (2 * L1 * d), -1, 1));
+  let best = null;
+  [1, -1].forEach(b => {
+    const a1 = phi + b * k, ex = hx + Math.sin(a1) * L1, ey = hy + Math.cos(a1) * L1;
+    const a2 = Math.atan2(px - ex, py - ey);
+    if (!best || ex > best.ex) best = { a1, a2, ex };
+  });
+  return [best.a1, best.a2];
+}
+
+// 腕の形（右腕＝画面の右側に出る腕として書く。左右は σ をかける）
+// a1/a2＝上腕・前腕の角度、f1/f2＝縮み（手前に出す腕）、sh＝手の形、hs＝手の大きさ、ha＝指先の向き（なし＝前腕と同じ）
+const ARM = {};
+ARM.rest   = { a1: 0.12, a2: 0.06, f1: 1, f2: 1, sh: 'flat', hs: 1 };
+ARM.up     = { a1: PI - 0.22, a2: PI - 0.16, f1: 1, f2: 1, sh: 'pa', hs: 1.1 };
+ARM.upFlat = { a1: PI - 0.07, a2: PI - 0.05, f1: 1, f2: 1, sh: 'flat', hs: 1.1 };
+ARM.yoko   = { a1: PI / 2, a2: PI / 2 + 0.02, f1: 1, f2: 1, sh: 'flat', hs: 1.1 };
+ARM.mae    = { a1: -PI / 2, a2: PI, f1: 0.12, f2: 0.05, sh: 'end', hs: 2.1, ha: PI, front: true };
+(() => {
+  const [a, b] = ikOut(0.05, -0.62);  ARM.atama = { a1: a, a2: b, f1: 1, f2: 1, sh: 'flat', hs: 1, ha: -PI / 2 + 0.2 };
+  const [c, d] = ikOut(0.155, -0.37); ARM.kata  = { a1: c, a2: d, f1: 1, f2: 1, sh: 'flat', hs: 1, ha: -0.35 };
+  const [e, f] = ikOut(0.25, -0.54);  ARM.raise = { a1: e, a2: f, f1: 1, f2: 1, sh: 'pa', hs: 1.25, ha: PI };
+})();
+const arm = (base, o) => Object.assign({}, ARM[base], o || {});
+
+// かお：eye＝目をとじる(0〜1)、mo＝口のあき(0〜1)、tg＝舌(0〜1)、yaw＝首ふりの大きさ
+const FACE0 = { eye: 0, mo: 0, tg: 0, yaw: 0 };
+function pose(R, L, face){ return { R, L, face: Object.assign({}, FACE0, face || {}) }; }
+const POSES = {
+  rest:    pose(arm('rest'), arm('rest')),
+  banzai:  pose(arm('up'), arm('up')),
+  yoko:    pose(arm('yoko'), arm('yoko')),
+  mae:     pose(arm('mae'), arm('mae')),
+  atama:   pose(arm('atama'), arm('atama')),
+  kata:    pose(arm('kata'), arm('kata')),
+  gu:      pose(arm('raise', { sh: 'gu' }), arm('raise', { sh: 'gu' })),
+  pa:      pose(arm('raise', { sh: 'pa' }), arm('raise', { sh: 'pa' })),
+  choki:   pose(arm('raise', { sh: 'choki' }), arm('raise', { sh: 'choki' })),
+  yubi:    pose(arm('raise', { sh: 'point' }), arm('raise', { sh: 'point' })),
+  kubi:    pose(arm('rest'), arm('rest'), { yaw: 1 }),
+  me:      pose(arm('rest'), arm('rest'), { eye: 1 }),
+  kuchi:   pose(arm('rest'), arm('rest'), { mo: 1 }),
+  shita:   pose(arm('rest'), arm('rest'), { mo: 0.85, tg: 1 }),
+  // 左右がちがう。R＝人の右手、L＝人の左手（正面のときは、人の右手が画面の左に出る）
+  gupa:    pose(arm('raise', { sh: 'gu' }), arm('raise', { sh: 'pa' })),
+  ueyoko:  pose(arm('yoko'), arm('upFlat')),
+  maeyoko: pose(arm('yoko'), arm('mae'))
+};
+const SCENES = {
+  karada: ['banzai', 'yoko', 'mae', 'atama', 'kata'],
+  te:     ['gu', 'pa', 'choki', 'yubi'],
+  kao:    ['kubi', 'me', 'kuchi', 'shita'],
+  chigau: ['gupa', 'ueyoko', 'maeyoko'],
+  taiso:  ['banzai', 'yoko', 'mae', 'atama', 'kata', 'ueyoko', 'maeyoko', 'gupa']
+};
+// カメラ（人の座標で、見せる範囲の中心と高さ）
+const CAMS = {
+  karada: { cy: -0.12, span: 1.28, wspan: 1.05 },
+  chigau: { cy: -0.12, span: 1.28, wspan: 1.05 },
+  taiso:  { cy: -0.12, span: 1.28, wspan: 1.05 },
+  te:     { cy: -0.44, span: 0.62, wspan: 0.80 },
+  kao:    { cy: -0.475, span: 0.36, wspan: 0.40 }
+};
+const cam = { cy: -0.12, span: 1.28, wspan: 1.05 };
+
+// ---- 表示中の形（なめらかに変える）----
+function snap(p){ return { R: Object.assign({}, p.R), L: Object.assign({}, p.L), face: Object.assign({}, p.face) }; }
+let D = snap(POSES.rest);
+const M = { list: [], idx: 0, key: 'rest', from: snap(POSES.rest), to: POSES.rest, phase: 'hold', t: 0, tR: 0, trail: [], trailFade: 0, joy: 0, yawPh: 0 };
+const T_FORM = 1.0;
+function armHa(a){ return a.ha == null ? a.a2 : a.ha; }
+function mixArm(a, b, u){
+  return { a1: lerp(a.a1, b.a1, u), a2: lerp(a.a2, b.a2, u), f1: lerp(a.f1, b.f1, u), f2: lerp(a.f2, b.f2, u),
+           hs: lerp(a.hs, b.hs, u), ha: lerp(armHa(a), armHa(b), u), sh: u < 0.5 ? a.sh : b.sh, front: u < 0.5 ? a.front : b.front };
+}
+function mixFace(a, b, u){ return { eye: lerp(a.eye, b.eye, u), mo: lerp(a.mo, b.mo, u), tg: lerp(a.tg, b.tg, u), yaw: lerp(a.yaw, b.yaw, u) }; }
+function mix(a, b, u){ return { R: mixArm(a.R, b.R, u), L: mixArm(a.L, b.L, u), face: mixFace(a.face, b.face, u) }; }
+function distRest(p){ const r = POSES.rest; return Math.abs(p.R.a1 - r.R.a1) + Math.abs(p.L.a1 - r.L.a1) + Math.abs(p.R.a2 - r.R.a2) + Math.abs(p.L.a2 - r.L.a2) + p.face.eye + p.face.mo + p.face.yaw; }
+
+function makeList(){
+  const base = SCENES[S.scene].slice();
+  if (S.order === 'rand' && S.scene !== 'taiso'){
+    for (let i = base.length - 1; i > 0; i--){ const j = Math.floor(Math.random() * (i + 1)); [base[i], base[j]] = [base[j], base[i]]; }
+  }
+  return base;
+}
+function startPose(key){
+  M.key = key; M.to = POSES[key];
+  M.from = snap(D);
+  M.tR = distRest(D) > 0.08 ? 0.45 : 0;   // いったん気をつけにもどってから、ゆっくり形にする
+  M.phase = M.tR ? 'back' : 'form'; M.t = 0; M.trail = []; M.trailFade = 0;
+  if (M.phase === 'form') M.from = snap(POSES.rest);
+  if (S.scene === 'taiso' && !(S.music === 'built') && !(S.music === 'file' && files.length) && S.cue === 'on') cueSound();
+}
+function nextPose(){
+  M.idx++;
+  if (M.idx >= M.list.length){ M.list = makeList(); M.idx = 0; if (M.list.length > 1 && M.list[0] === M.key){ M.list.push(M.list.shift()); } }
+  startPose(M.list[M.idx]);
+}
+function againPose(){ startPose(M.key); }
+
+// ---- たいそう（曲の区切りでポーズが変わる）----
+const TS = { t: 0, step: 0, poseN: -1 };
+const poseDur = () => S.tspd === 'slow' ? 4 : 3;
+function taisoReset(){ TS.t = 0; TS.step = 0; TS.poseN = -1; }
+function updTaiso(dt){
+  TS.t += dt;
+  const eighth = poseDur() / 8;
+  while (TS.step * eighth <= TS.t + 0.03){
+    if (AC) playStep(TS.step, AC.currentTime + Math.max(0, TS.step * eighth - TS.t) + 0.01);
+    TS.step++;
+  }
+  const n = Math.floor(TS.t / poseDur());
+  if (n !== TS.poseN){
+    TS.poseN = n;
+    if (n === 0){ M.list = makeList(); M.idx = 0; startPose(M.list[0]); }
+    else nextPose();
+  }
+}
+function taisoJump(again){
+  const pd = poseDur(), n = Math.floor(TS.t / pd);
+  TS.t = (again ? n : n + 1) * pd;
+  TS.step = Math.round(TS.t / (pd / 8));
+  if (again){ TS.poseN = n; againPose(); }
+}
+
+function updPerson(dt){
+  M.t += dt;
+  if (M.phase === 'back'){
+    const u = ease(clamp(M.t / M.tR, 0, 1));
+    D = mix(M.from, POSES.rest, u);
+    if (M.t >= M.tR){ M.phase = 'form'; M.t = 0; M.from = snap(POSES.rest); }
+  } else if (M.phase === 'form'){
+    const u = ease(clamp(M.t / T_FORM, 0, 1));
+    D = mix(M.from, M.to, u);
+    if (M.t >= T_FORM){ M.phase = 'hold'; M.t = 0; M.trailFade = 1; }
+  } else {
+    D = snap(M.to);
+    M.trailFade = Math.max(0, M.trailFade - dt / 1.2);
+  }
+  // 首ふり：形ができてから、ゆっくり左右に
+  M.yawPh += dt * TAU / 1.8;
+  M.joy = Math.max(0, M.joy - dt / 1.4);
+}
+
+// ---- 人を描く ----
+let view = 'front';
+function screenSide(isRight){ return view === 'back' ? (isRight ? 1 : -1) : (isRight ? -1 : 1); }
+function armPts(a, sg, breath){
+  const sh = { x: sg * SH_X, y: SH_Y + breath };
+  const d1 = dir(sg * a.a1), d2 = dir(sg * a.a2);
+  const el = { x: sh.x + d1.x * L1 * a.f1, y: sh.y + d1.y * L1 * a.f1 };
+  const hd = { x: el.x + d2.x * L2 * a.f2, y: el.y + d2.y * L2 * a.f2 };
+  return { sh, el, hd };
+}
+function line(p, q, w, c){ ctx.strokeStyle = c; ctx.lineWidth = w; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(q.x, q.y); ctx.stroke(); }
+function drawArm(a, sg, breath, skin){
+  const P = armPts(a, sg, breath);
+  // 縁どり→肌→そで
+  const ew = 0.008;
+  line(P.sh, P.el, 0.062 + ew, EDGE); line(P.el, P.hd, 0.052 + ew, EDGE);
+  line(P.sh, P.el, 0.062, skin); line(P.el, P.hd, 0.052, skin);
+  const sl = { x: lerp(P.sh.x, P.el.x, 0.55), y: lerp(P.sh.y, P.el.y, 0.55) };
+  line(P.sh, sl, 0.074, SHIRT);
+  if (a.f1 < 0.5) dotC(P.sh.x, P.sh.y, 0.046, SHIRT);   // 手前に出した腕：そでの口が見える
+  const thumb = view === 'back' ? -sg : -sg;
+  const hm = S.scene === 'te' ? 1.7 : 1;   // て・ゆびは、手を大きく見せる
+  if (a.sh === 'end' && a.f1 < 0.5){   // 手前に出した手：体に落ちる影で、前に出ていることを見せる
+    ctx.fillStyle = 'rgba(70,90,60,.22)'; ctx.beginPath(); ctx.ellipse(P.hd.x + sg * 0.006, P.hd.y + 0.065, 0.06 * a.hs * 0.6, 0.026, 0, 0, TAU); ctx.fill();
+  }
+  drawHand(P.hd.x, P.hd.y, sg * a.ha, 0.05 * a.hs * hm, a.sh, thumb, view === 'back', skin);
+  return P;
+}
+// 手。指先の向き＝ang（dir の約束）。thumb＝親指が出る側（手のひらの座標の ±x）
+function finger(x0, y0, ang, len, w, skin, nail){
+  const ex = x0 + Math.sin(ang) * len, ey = y0 - Math.cos(ang) * len;
+  ctx.lineCap = 'round';
+  ctx.strokeStyle = EDGE; ctx.lineWidth = w + 0.006; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(ex, ey); ctx.stroke();
+  ctx.strokeStyle = skin; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(ex, ey); ctx.stroke();
+  if (nail){ ctx.fillStyle = 'rgba(255,240,235,.75)'; ctx.beginPath(); ctx.ellipse(ex - Math.sin(ang) * w * 0.25, ey + Math.cos(ang) * w * 0.25, w * 0.28, w * 0.34, ang, 0, TAU); ctx.fill(); }
+}
+function drawHand(x, y, ang, u, shape, thumb, back, skin){
+  ctx.save(); ctx.translate(x, y); ctx.rotate(PI - ang);
+  // 手の中では、指先が上（-y）。親指は thumb の側（±x）
+  const tx = thumb;
+  const palm = (w, h) => { rrect(-w / 2 * u, -h / 2 * u, w * u, h * u, 0.42 * u); ctx.fillStyle = EDGE; ctx.fill(); rrect(-w / 2 * u + 0.003, -h / 2 * u + 0.003, w * u - 0.006, h * u - 0.006, 0.4 * u); ctx.fillStyle = skin; ctx.fill(); };
+  const fw = 0.27 * u;
+  if (shape === 'end'){
+    // 手前に出した手（指先がこちらを向く）
+    ctx.fillStyle = EDGE; ctx.beginPath(); ctx.ellipse(0, -0.05 * u, 0.62 * u, 0.44 * u, 0, 0, TAU); ctx.fill();
+    ctx.fillStyle = skin; ctx.beginPath(); ctx.ellipse(0, -0.05 * u, 0.6 * u, 0.42 * u, 0, 0, TAU); ctx.fill();
+    for (let i = 0; i < 4; i++){
+      const fx_ = (-0.39 + i * 0.26) * u;
+      ctx.fillStyle = EDGE; ctx.beginPath(); ctx.ellipse(fx_, 0.32 * u, 0.135 * u, 0.15 * u, 0, 0, TAU); ctx.fill();
+      ctx.fillStyle = skin; ctx.beginPath(); ctx.ellipse(fx_, 0.32 * u, 0.12 * u, 0.135 * u, 0, 0, TAU); ctx.fill();
+      ctx.fillStyle = 'rgba(255,240,235,.7)'; ctx.beginPath(); ctx.ellipse(fx_, 0.37 * u, 0.06 * u, 0.06 * u, 0, 0, TAU); ctx.fill();
+    }
+    ctx.restore(); return;
+  }
+  if (shape === 'pa' || shape === 'flat'){
+    const spread = shape === 'pa' ? 0.2 : 0.035;
+    for (let i = 0; i < 4; i++){
+      // 親指の側から、人差し指・中指・薬指・小指
+      const len = [0.78, 0.86, 0.8, 0.64][i] * u;
+      finger(tx * (0.27 - i * 0.24) * u, -0.38 * u, tx * (0.3 - i * 0.2) * spread * 2.2, len, fw, skin, back);
+    }
+    palm(1.0, 0.95);
+    finger(tx * 0.4 * u, 0.08 * u, tx * (shape === 'pa' ? 1.05 : 0.55), 0.55 * u, fw * 1.05, skin, back);
+    if (!back){ ctx.strokeStyle = 'rgba(150,100,80,.25)'; ctx.lineWidth = 0.012 * u / 0.05; ctx.beginPath(); ctx.arc(tx * 0.25 * u, 0.25 * u, 0.32 * u, PI * 1.1, PI * 1.6); ctx.stroke(); }
+    ctx.restore(); return;
+  }
+  // グー・チョキ・指さし：にぎった手を土台にする
+  if (shape === 'choki'){
+    finger(tx * 0.22 * u, -0.3 * u, tx * 0.3, 0.82 * u, fw, skin, back);
+    finger(-tx * 0.03 * u, -0.3 * u, -tx * 0.12, 0.88 * u, fw, skin, back);
+  } else if (shape === 'point'){
+    finger(tx * 0.22 * u, -0.3 * u, tx * 0.04, 0.85 * u, fw, skin, back);
+  }
+  palm(1.05, 0.92);
+  // 折った指の山
+  const folded = shape === 'gu' ? [0.27, 0.03, -0.21, -0.43] : shape === 'choki' ? [-0.21, -0.43] : [0.03, -0.21, -0.43];
+  folded.forEach(fx0 => {
+    const xx = tx * fx0 * u;
+    ctx.fillStyle = EDGE; ctx.beginPath(); ctx.ellipse(xx, -0.36 * u, 0.135 * u, 0.12 * u, 0, 0, TAU); ctx.fill();
+    ctx.fillStyle = skin; ctx.beginPath(); ctx.ellipse(xx, -0.36 * u, 0.122 * u, 0.108 * u, 0, 0, TAU); ctx.fill();
+  });
+  if (!back){
+    // 親指を前にかける（手のひら側から見たとき）
+    ctx.strokeStyle = EDGE; ctx.lineWidth = fw + 0.006; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(tx * 0.5 * u, 0.12 * u); ctx.quadraticCurveTo(tx * 0.35 * u, -0.12 * u, tx * 0.0 * u, -0.1 * u); ctx.stroke();
+    ctx.strokeStyle = skin; ctx.lineWidth = fw;
+    ctx.beginPath(); ctx.moveTo(tx * 0.5 * u, 0.12 * u); ctx.quadraticCurveTo(tx * 0.35 * u, -0.12 * u, tx * 0.0 * u, -0.1 * u); ctx.stroke();
+  } else {
+    finger(tx * 0.52 * u, 0.05 * u, tx * 0.35, 0.35 * u, fw, skin, false);
+  }
+  ctx.restore();
+}
+function drawHead(cx, cy, F, skin, joy){
+  const r = HEAD_R;
+  if (view === 'back'){
+    dotC(cx - r * 0.98, cy + r * 0.05, r * 0.16, skin); dotC(cx + r * 0.98, cy + r * 0.05, r * 0.16, skin);
+    dotC(cx, cy, r + 0.004, EDGE); dotC(cx, cy, r, HAIR);
+    ctx.fillStyle = shade(HAIR, 0.12); ctx.beginPath(); ctx.ellipse(cx, cy + r * 0.82, r * 0.5, r * 0.22, 0, 0, TAU); ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,.12)'; ctx.beginPath(); ctx.ellipse(cx - r * 0.3, cy - r * 0.45, r * 0.32, r * 0.18, -0.4, 0, TAU); ctx.fill();
+    return;
+  }
+  const yaw = F.yaw * Math.sin(M.yawPh) * (M.phase === 'hold' ? 1 : clamp(M.t / T_FORM, 0, 1));
+  const ox = yaw * r * 0.34;
+  // 耳
+  dotC(cx - r * 0.98 + ox * 0.4, cy + r * 0.08, r * 0.17, skin); dotC(cx + r * 0.98 + ox * 0.4, cy + r * 0.08, r * 0.17, skin);
+  dotC(cx, cy, r + 0.004, EDGE); dotC(cx, cy, r, skin);
+  // 髪（前髪）
+  ctx.fillStyle = HAIR; ctx.beginPath();
+  ctx.arc(cx, cy, r * 1.02, PI * 1.02, PI * 1.98);
+  ctx.quadraticCurveTo(cx + r * 0.6 + ox, cy - r * 0.35, cx + r * 0.1 + ox, cy - r * 0.42);
+  ctx.quadraticCurveTo(cx - r * 0.5 + ox, cy - r * 0.38, cx - r * 1.0, cy - r * 0.1);
+  ctx.closePath(); ctx.fill();
+  // ほお
+  ctx.fillStyle = 'rgba(238,141,141,.28)';
+  ctx.beginPath(); ctx.ellipse(cx - r * 0.55 + ox, cy + r * 0.25, r * 0.17, r * 0.11, 0, 0, TAU); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(cx + r * 0.55 + ox, cy + r * 0.25, r * 0.17, r * 0.11, 0, 0, TAU); ctx.fill();
+  // 目
+  const ey = cy + r * 0.02, ex = r * 0.36;
+  [-1, 1].forEach(s => {
+    const x = cx + s * ex + ox;
+    if (joy > 0.2 && F.eye < 0.5){
+      ctx.strokeStyle = '#3a3326'; ctx.lineWidth = r * 0.09; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.arc(x, ey + r * 0.05, r * 0.12, PI * 1.15, PI * 1.85); ctx.stroke();
+    } else if (F.eye > 0.5){
+      ctx.strokeStyle = '#3a3326'; ctx.lineWidth = r * 0.08; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.arc(x, ey - r * 0.04, r * 0.13, PI * 0.2, PI * 0.8); ctx.stroke();
+    } else {
+      const h = r * 0.12 * (1 - F.eye * 1.6);
+      ctx.fillStyle = '#3a3326'; ctx.beginPath(); ctx.ellipse(x, ey, r * 0.1, Math.max(r * 0.02, h), 0, 0, TAU); ctx.fill();
+      dotC(x + r * 0.03, ey - r * 0.04, r * 0.03, '#fff');
+    }
+  });
+  // 口
+  const my = cy + r * 0.48, mx = cx + ox;
+  const mo = Math.max(F.mo, joy * 0.55);
+  if (mo < 0.08){
+    ctx.strokeStyle = '#9a5a46'; ctx.lineWidth = r * 0.08; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.arc(mx, my - r * 0.12, r * 0.18, PI * 0.2, PI * 0.8); ctx.stroke();
+  } else {
+    const mw = r * (joy > F.mo ? 0.3 : 0.2 + 0.05 * mo), mh = r * (0.08 + 0.26 * mo);
+    ctx.fillStyle = '#8a3c36';
+    if (joy > F.mo){ ctx.beginPath(); ctx.moveTo(mx - mw, my - mh * 0.4); ctx.quadraticCurveTo(mx, my - mh * 0.55, mx + mw, my - mh * 0.4); ctx.quadraticCurveTo(mx + mw * 0.8, my + mh * 1.1, mx, my + mh * 1.1); ctx.quadraticCurveTo(mx - mw * 0.8, my + mh * 1.1, mx - mw, my - mh * 0.4); ctx.fill(); }
+    else { ctx.beginPath(); ctx.ellipse(mx, my, mw, mh, 0, 0, TAU); ctx.fill(); }
+    if (F.tg > 0.02){
+      const tl = r * 0.34 * F.tg;
+      ctx.fillStyle = '#e88a8a'; ctx.beginPath();
+      ctx.moveTo(mx - mw * 0.8, my + mh * 0.2);
+      ctx.lineTo(mx - mw * 0.8, my + mh * 0.2 + tl * 0.6);
+      ctx.quadraticCurveTo(mx, my + mh * 0.2 + tl * 1.4, mx + mw * 0.8, my + mh * 0.2 + tl * 0.6);
+      ctx.lineTo(mx + mw * 0.8, my + mh * 0.2); ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = 'rgba(160,70,70,.35)'; ctx.lineWidth = r * 0.03; ctx.beginPath(); ctx.moveTo(mx, my + mh * 0.4); ctx.lineTo(mx, my + mh * 0.2 + tl * 0.8); ctx.stroke();
+    } else if (mo > 0.3){
+      ctx.fillStyle = 'rgba(232,138,138,.85)'; ctx.beginPath(); ctx.ellipse(mx, my + mh * 0.55, mw * 0.55, mh * 0.3, 0, 0, TAU); ctx.fill();
+    }
+  }
+}
+function drawPerson(){
+  const skin = SKIN[S.skin];
+  const breath = Math.sin(T * TAU / 3.4) * 0.004;
+  const jt = 1 - M.joy, hop = (M.joy > 0 && jt < 0.4) ? -0.03 * Math.sin(jt / 0.4 * PI) : 0;   // できた：小さく1回はねる
+  ctx.save(); ctx.translate(0, hop);
+  // 影
+  ctx.fillStyle = 'rgba(90,64,40,.10)'; ctx.beginPath(); ctx.ellipse(0, 0.47 - hop, 0.2, 0.025, 0, 0, TAU); ctx.fill();
+  // 脚
+  [-1, 1].forEach(s => {
+    line({ x: s * 0.065, y: 0.02 }, { x: s * 0.075, y: 0.42 }, 0.098, EDGE);
+    line({ x: s * 0.065, y: 0.02 }, { x: s * 0.075, y: 0.42 }, 0.09, PANTS);
+    ctx.fillStyle = SHOE; ctx.beginPath(); ctx.ellipse(s * 0.085, 0.45, 0.06, 0.03, 0, 0, TAU); ctx.fill();
+  });
+  const rs = screenSide(true), ls = screenSide(false);
+  const arms = [[D.R, rs], [D.L, ls]];
+  // 後ろ姿で手前（向こう）に出した腕は、体のうしろに隠れる
+  if (view === 'back') arms.forEach(([a, sg]) => { if (a.front) drawArm(a, sg, breath, skin); });
+  // 胴（シャツ）とズボン
+  rrect(-0.135, -0.06, 0.27, 0.12, 0.04); ctx.fillStyle = EDGE; ctx.fill();
+  rrect(-0.13, -0.055, 0.26, 0.11, 0.04); ctx.fillStyle = PANTS; ctx.fill();
+  ctx.beginPath();
+  ctx.moveTo(-0.15, SH_Y + 0.02 + breath); ctx.quadraticCurveTo(-0.16, SH_Y - 0.01 + breath, -0.11, SH_Y - 0.015 + breath);
+  ctx.lineTo(0.11, SH_Y - 0.015 + breath); ctx.quadraticCurveTo(0.16, SH_Y - 0.01 + breath, 0.15, SH_Y + 0.02 + breath);
+  ctx.lineTo(0.128, -0.02); ctx.quadraticCurveTo(0, 0.0, -0.128, -0.02); ctx.closePath();
+  ctx.fillStyle = SHIRT; ctx.fill(); ctx.strokeStyle = EDGE; ctx.lineWidth = 0.006; ctx.stroke();
+  if (view === 'front'){ ctx.strokeStyle = shade(SHIRT, -0.15); ctx.lineWidth = 0.008; ctx.beginPath(); ctx.arc(0, SH_Y - 0.03 + breath, 0.045, PI * 0.15, PI * 0.85); ctx.stroke(); }
+  // 首と頭
+  line({ x: 0, y: SH_Y - 0.01 }, { x: 0, y: HEAD_Y + 0.08 }, 0.06, skin);
+  drawHead(0, HEAD_Y + breath * 0.5, D.face, skin, M.joy);
+  // 腕（体の前）
+  const pts = [];
+  arms.forEach(([a, sg]) => { if (!(view === 'back' && a.front)) pts.push(drawArm(a, sg, breath, skin)); else pts.push(armPts(a, sg, breath)); });
+  ctx.restore();
+  return pts;
+}
+
+// ---- カメラ ----
+function camFit(){
+  const top = Math.max(24, H * 0.04), bot = Math.min(150, Math.max(112, H * 0.14));
+  const avH = H - top - bot, avW = W * 0.94;
+  const k = Math.min(avH / cam.span, avW / cam.wspan);
+  return { k, ox: W / 2, oy: top + avH / 2 - cam.cy * k };
+}
+function updCam(dt){
+  const c = CAMS[S.scene], a = Math.min(1, dt * 3);
+  cam.cy += (c.cy - cam.cy) * a; cam.span += (c.span - cam.span) * a; cam.wspan += (c.wspan - cam.wspan) * a;
+}
+
+// ---- 動いた腕の通り道（うすい残像）----
+function drawTrail(k){
+  if (!M.trail.length || S.scene === 'kao') return;
+  const a = M.phase === 'form' ? 0.32 : 0.32 * M.trailFade;
+  if (a < 0.01) return;
+  ctx.save(); ctx.globalAlpha = a; ctx.strokeStyle = shade(SKIN[S.skin], -0.05); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  [0, 1].forEach(j => {
+    ctx.lineWidth = 0.05; ctx.beginPath();
+    M.trail.forEach((p, i) => { const q = p[j]; i ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y); });
+    ctx.stroke();
+  });
+  ctx.restore();
+}
+
+// ---- 毎フレーム ----
+const intro = $('intro');
+const live = () => intro.classList.contains('hide') && !$('panel').classList.contains('open') && !frozen;
+let last = performance.now();
+function frame(now){
+  const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  dusk += (duskT - dusk) * Math.min(1, dt * 0.2);
+  if (Math.abs(dusk - duskApplied) > 0.02){ duskApplied = dusk; applyVol(); }
+  const lv = live();
+  view = S.scene === 'kao' ? 'front' : S.views[S.scene];
+  if (!frozen){
+    T += dt; updFx(dt); updCam(dt);
+    if (lv && S.scene === 'taiso') updTaiso(dt);
+    if (lv || M.phase !== 'hold') updPerson(dt);
+  }
+  ctx.fillStyle = '#f6eddc'; ctx.fillRect(0, 0, W, H);
+  if (paper) ctx.drawImage(paper, 0, 0, W, H);
+  drawWash();
+  const C = camFit();
+  ctx.save(); ctx.translate(C.ox, C.oy); ctx.scale(C.k, C.k);
+  drawTrail();
+  const pts = drawPerson();
+  if (M.phase === 'form' && !frozen) M.trail.push([{ ...pts[0].hd }, { ...pts[1].hd }]);
+  ctx.restore();
+  drawFx();
+  if (dusk > 0.001){
+    ctx.fillStyle = 'rgba(226,150,118,' + (0.30 * dusk).toFixed(3) + ')'; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = 'rgba(90,70,110,' + (0.10 * dusk).toFixed(3) + ')'; ctx.fillRect(0, 0, W, H);
+  }
+  requestAnimationFrame(frame);
+}
+
+// ---- 場面に入る ----
+function enterScene(){
+  M.list = makeList(); M.idx = 0;
+  taisoReset();
+  if (S.scene !== 'taiso') startPose(M.list[0]);
+  else startPose('rest');
+  syncMusic();
+}
+
+// ---- 大人のボタン（少し長く押すと反応）----
+function act(name){
+  ensureAC();
+  if (frozen) setFrozen(false);
+  if (name === 'good'){
+    M.joy = 1;
+    const C = camFit();
+    cheer(C.ox, C.oy + (HEAD_Y - 0.05) * C.k, U * 0.2);
+  } else if (name === 'next'){
+    if (S.scene === 'taiso') taisoJump(false); else nextPose();
+  } else if (name === 'again'){
+    if (S.scene === 'taiso') taisoJump(true); else againPose();
+  }
+}
+document.querySelectorAll('#bar .hb').forEach(b => {
+  let tm = null;
+  const cancel = () => { clearTimeout(tm); tm = null; b.classList.remove('pressing'); };
+  b.addEventListener('pointerdown', e => {
+    e.preventDefault(); ensureAC();
+    b.classList.remove('done'); b.classList.add('pressing');
+    tm = setTimeout(() => { tm = null; b.classList.remove('pressing'); b.classList.add('done'); setTimeout(() => b.classList.remove('done'), 260); act(b.dataset.act); }, 300);
+  });
+  ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => b.addEventListener(ev, cancel));
+  b.addEventListener('click', e => { if (e.detail === 0) act(b.dataset.act); });   // キーボード
+  b.addEventListener('contextmenu', e => e.preventDefault());
+});
+function setFrozen(f){
+  frozen = f; $('freezeBtn').setAttribute('aria-pressed', String(f)); applyVol();
+  if (f) stopFile(); else syncMusic();
+}
+$('freezeBtn').addEventListener('click', () => { ensureAC(); setFrozen(!frozen); });
+$('duskBtn').addEventListener('click', () => { ensureAC(); duskT = duskT ? 0 : 1; $('duskBtn').setAttribute('aria-pressed', String(!!duskT)); });
+$('introBtn').addEventListener('click', () => { ensureAC(); intro.classList.add('hide'); enterScene(); });
+
+// ---- 支援者メニュー（右上の点を1.2秒長押し）----
+const gear = $('gear');
+let holdTimer = null;
+function openPanel(){ undoStack.length = 0; setMore(false); markOpts(); fileStat(); $('panel').classList.add('open'); stopFile(); $('closeBtn').focus({ preventScroll: true }); $('panel').querySelector('.sheet').scrollTop = 0; }
+function closePanel(){ $('panel').classList.remove('open'); gear.focus(); syncMusic(); }
+gear.addEventListener('pointerdown', e => {
+  e.preventDefault(); gear.classList.add('hold');
+  holdTimer = setTimeout(() => { gear.classList.remove('hold'); openPanel(); }, 1200);
+});
+['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => gear.addEventListener(ev, () => { clearTimeout(holdTimer); gear.classList.remove('hold'); }));
+gear.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' '){ e.preventDefault(); openPanel(); } });
+
+function curOpts(){ return { scene: S.scene, view: S.views[S.scene], order: S.order, tspd: S.tspd, music: S.music, cue: S.cue, cel: S.cel, vol: S.sound ? String(S.vol) : '0', skin: S.skin }; }
+const MORE_DEF = { cel: 'soft', vol: '30', skin: 'a' };
+const MORE_LBL = { cel: { none: 'お祝い：なし', mid: 'お祝い：ふつう', big: 'お祝い：派手' }, vol: { '0': '音：なし', '15': '音：小', '45': '音：大' }, skin: { b: '肌の色2', c: '肌の色3' } };
+function markOpts(){
+  const cur = curOpts();
+  document.querySelectorAll('#panel [data-set]').forEach(b => b.setAttribute('aria-pressed', String(cur[b.dataset.set] === b.dataset.v)));
+  document.querySelectorAll('#panel [data-only]').forEach(el => el.classList.toggle('on', el.dataset.only.split(' ').includes(S.scene)));
+  const ch = Object.keys(MORE_DEF).filter(k => cur[k] !== MORE_DEF[k]).map(k => (MORE_LBL[k] && MORE_LBL[k][cur[k]]) || '').filter(Boolean);
+  $('moreMark').textContent = ch.length ? '変えている：' + ch.join('・') : '';
+  $('undoBtn').disabled = !undoStack.length;
+}
+function applySet(k, v){
+  if (k === 'scene'){ S.scene = v; enterScene(); }
+  else if (k === 'view'){ S.views[S.scene] = v; }
+  else if (k === 'vol'){ const n = Number(v); if (n > 0){ S.vol = n; S.sound = true; } else S.sound = false; applyVol(); }
+  else if (k === 'order'){ S.order = v; M.list = makeList(); M.idx = Math.max(0, M.list.indexOf(M.key)); }
+  else if (k === 'tspd'){ const n = Math.floor(TS.t / poseDur()); S.tspd = v; TS.t = n * poseDur(); TS.step = n * 8; }
+  else if (k === 'music'){ S.music = v; }
+  else S[k] = v;
+}
+const undoStack = [];
+function pushUndo(k, v){ undoStack.push({ k, v }); if (undoStack.length > 30) undoStack.shift(); }
+function setMore(open){ $('more').classList.toggle('open', open); $('moreBtn').setAttribute('aria-expanded', String(open)); }
+$('panel').addEventListener('click', e => {
+  if (e.target === $('panel')){ closePanel(); return; }
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.set){
+    const k = b.dataset.set, v = b.dataset.v, prev = curOpts()[k];
+    if (prev === v) return;
+    pushUndo(k, prev);
+    applySet(k, v); markOpts();
+  } else if (b.id === 'undoBtn'){
+    const u = undoStack.pop(); if (u) applySet(u.k, u.v);
+    markOpts();
+  } else if (b.id === 'pickBtn'){ $('fileIn').click(); }
+  else if (b.id === 'clearBtn'){ clearFiles(); }
+  else if (b.id === 'moreBtn') setMore(!$('more').classList.contains('open'));
+  else if (b.id === 'closeBtn') closePanel();
+  else if (b.id === 'introAgainBtn'){ closePanel(); stopFile(); intro.classList.remove('hide'); }
+});
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('panel').classList.contains('open')) closePanel(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden){ stopFile(); if (AC) AC.suspend(); } else { if (AC && intro.classList.contains('hide')) AC.resume(); syncMusic(); } });
+
+// 自動確認用（画面には出ない）
+window.__mn = { st: () => ({ scene: S.scene, key: M.key, phase: M.phase, idx: M.idx, list: M.list.slice(), joy: M.joy, view, ts: { ...TS }, frozen }), act, set: (k, v) => { applySet(k, v); markOpts(); } };
+
+resize();
+markOpts();
+M.list = makeList();
+startPose(M.list[0]);
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
