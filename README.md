@@ -17,5 +17,6 @@
 - 見本の向き：正面／後ろ姿（場面ごと）。
 - たいそうの曲：内蔵の曲（このアプリのために作った、歌詞のない短い曲）／端末の中の曲（いくつでも、順番に）／曲なし（ポーズが変わるときの合図の音だけ。合図も消せる）。
 - 支援者メニュー（右上の点を1.2秒長押し）・くわしく・お祝いの強さ・音・肌の色は、他のアプリと同じ構成。
-- `public/index.html` 単一ファイル。Cloudflare Workers（assets）で公開。名前・記録は保存しない。選んだ曲は画面の中だけで流し、保存も送信もしない。
+- 見本は three.js（3D）で描く。`public/index.html` と、同梱のライブラリ `public/vendor/three.min.js`（three 0.187.0、MIT。ライセンスは `public/vendor/three-LICENSE.txt`）。
+- Cloudflare Workers（assets）で公開。名前・記録は保存しない。選んだ曲は画面の中だけで流し、保存も送信もしない。
 - 設計：docs/spec.md
