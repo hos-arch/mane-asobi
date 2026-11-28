@@ -118,13 +118,12 @@ button:focus-visible{outline:3px solid #e0b24a;outline-offset:2px}
       <li><b>て・ゆび</b>：グー、パー、チョキ、指さし。手が大きく見えます。</li>
       <li><b>かお</b>：首をふる、目をとじる、口をあける、舌を出す。顔が大きく見えます。</li>
       <li><b>ちがう かたち</b>：グーとパー、片手上・片手横、片手前・片手横。はじめは後ろ姿で見せます。</li>
-      <li><b>たいそう</b>：曲に合わせて、ポーズが順に変わります。</li>
     </ul>
     <h2>ボタン（大人が押します）</h2>
     <ul>
       <li>画面の下の3つ：<b>もう一回</b>（同じポーズを、もう一度はじめから）／<b>できた</b>（まん中の大きなボタン。人が喜び、星とやわらかい音）／<b>つぎ</b>（次のポーズ）。子どもが軽く触れても進まないように、<b>少し長く押す（約0.3秒）</b>と反応します。</li>
       <li>左下：とめる（動きと音をすぐ止める）・おしまい（終わりの合図）。</li>
-      <li>たいそう以外は、「つぎ」を押すまで同じポーズのままです。子どものペースで進めてください。</li>
+      <li>同じポーズを3回くりかえしたあと、「もう一回」か「できた」を押します。「できた」のあとは、次のポーズへ進みます。子どものペースで進めてください。</li>
     </ul>
     <h2>気をつけること</h2>
     <ul>
@@ -184,13 +183,12 @@ button:focus-visible{outline:3px solid #e0b24a;outline-offset:2px}
         <button class="opt ic" data-set="scene" data-v="te"><svg viewBox="0 0 30 24"><path d="M9 22v-9M9 13V5M12 13V3M15 13V4M18 13V6M9 22h8a3 3 0 0 0 3-3v-6l3-4"/></svg><span>て・ゆび</span></button>
         <button class="opt ic" data-set="scene" data-v="kao"><svg viewBox="0 0 30 24"><circle cx="15" cy="12" r="9"/><path d="M11 10h.01M19 10h.01M11 15c2 2 6 2 8 0"/></svg><span>かお</span></button>
         <button class="opt ic" data-set="scene" data-v="chigau"><svg viewBox="0 0 30 24"><circle cx="15" cy="8" r="3"/><path d="M15 11v8M15 13V2M15 13l9 0"/></svg><span>ちがう<br>かたち</span></button>
-        <button class="opt ic" data-set="scene" data-v="taiso"><svg viewBox="0 0 30 24"><path d="M9 19V6l12-3v13"/><circle cx="7" cy="19" r="2.5"/><circle cx="19" cy="16" r="2.5"/></svg><span>たいそう</span></button>
       </div>
     </div>
 
     <section class="group" aria-labelledby="gScene">
       <h2 id="gScene">この場面</h2>
-      <div class="row" data-only="karada te chigau taiso">
+      <div class="row" data-only="karada te chigau">
         <h3>見本の向き</h3>
         <div class="opts">
           <button class="opt" data-set="view" data-v="front">正面</button>
@@ -208,7 +206,7 @@ button:focus-visible{outline:3px solid #e0b24a;outline-offset:2px}
           <button class="opt" data-set="order" data-v="rand">ばらばら</button>
         </div>
       </div>
-      <div class="row" data-only="karada te kao chigau taiso">
+      <div class="row" data-only="karada te kao chigau">
         <h3>見本の速さ</h3>
         <div class="opts">
           <button class="opt" data-set="tspd" data-v="slow">ゆっくり</button>
@@ -216,27 +214,7 @@ button:focus-visible{outline:3px solid #e0b24a;outline-offset:2px}
         </div>
         <p class="note">ポーズごとに3回くりかえしたあと、「できた」「もう一回」のボタンが出ます。ゆっくり：形になるまで約1.8秒。たいそうは、1つのポーズがゆっくり約4秒、ふつう約3秒。</p>
       </div>
-      <div class="row" data-only="taiso">
-        <h3>たいそうの曲</h3>
-        <div class="opts three">
-          <button class="opt" data-set="music" data-v="built">内蔵の曲</button>
-          <button class="opt" data-set="music" data-v="file">選んだ曲</button>
-          <button class="opt" data-set="music" data-v="none">曲なし</button>
-        </div>
-        <p class="note">内蔵の曲は、このアプリのために作った短い曲です（歌詞なし）。手遊び歌は、大人が声で歌ってください。</p>
-        <button id="pickBtn" class="opt wide" type="button">端末の中の曲を選ぶ（いくつでも）</button>
-        <p id="fileStat" class="stat" role="status">選んだ曲はありません</p>
-        <button id="clearBtn" class="opt wide" type="button">選んだ曲を消す</button>
-        <p class="note">選んだ曲は、この画面の中だけで流れます。保存も送信もしません。配信サービスの曲は流れないことがあります（mp3・m4a がおすすめ）。</p>
-      </div>
-      <div class="row" data-only="taiso">
-        <h3>ポーズが変わるときの合図の音（曲なしのとき）</h3>
-        <div class="opts">
-          <button class="opt" data-set="cue" data-v="on">あり</button>
-          <button class="opt" data-set="cue" data-v="off">なし</button>
-        </div>
-      </div>
-    </section>
+                </section>
 
     <button id="moreBtn" class="more" type="button" aria-expanded="false" aria-controls="more">
       <span class="caret" aria-hidden="true">▸</span>
@@ -247,8 +225,7 @@ button:focus-visible{outline:3px solid #e0b24a;outline-offset:2px}
       <div class="row" data-only="te"><p class="note">手指を使った小さなまね。グー、パー、チョキ、指さし。手を大きく見せます。</p></div>
       <div class="row" data-only="kao"><p class="note">自分では見えない所のまね。首をふる、目をとじる、口をあける、舌を出す。できないときは、子どものその部分にそっと触れて、どこを動かせばよいか知らせます。</p></div>
       <div class="row" data-only="chigau"><p class="note">左右の形がちがうまね。グーとパー、片手上・片手横、片手前・片手横。</p></div>
-      <div class="row" data-only="taiso"><p class="note">曲に合わせて、ポーズが順に変わります。正確なまねは求めません。見本を見て、体を動かそうとする気持ちを大切にします。</p></div>
-      <div class="row">
+            <div class="row">
         <h3>お祝いの強さ</h3>
         <div class="opts four">
           <button class="opt" data-set="cel" data-v="none">なし</button>
@@ -301,7 +278,7 @@ const TAU = Math.PI * 2, PI = Math.PI;
 
 // ---- 設定（保存しない）----
 const S = { scene: 'karada', order: 'book', tspd: 'slow', music: 'built', cue: 'on', cel: 'soft', vol: 30, sound: true, skin: 'a',
-            views: { karada: 'front', te: 'front', kao: 'front', chigau: 'back', taiso: 'front' } };
+            views: { karada: 'front', te: 'front', kao: 'front', chigau: 'back' } };
 const SKIN = { a: '#f1cfae', b: '#d9a77c', c: '#9c6b4a' };
 const HAIR = '#5a3e2a', SHIRT = '#8fc08a', PANTS = '#7097c2', SHOE = '#8a6a4a';
 let frozen = false, dusk = 0, duskT = 0, duskApplied = 0, T = 0;
@@ -632,8 +609,7 @@ const SCENES = {
   karada: ['banzai', 'yoko', 'mae', 'atama', 'kata'],
   te:     ['gu', 'pa', 'choki', 'yubi'],
   kao:    ['kubi', 'me', 'kuchi', 'shita'],
-  chigau: ['gupa', 'ueyoko', 'maeyoko'],
-  taiso:  ['banzai', 'yoko', 'mae', 'atama', 'kata', 'ueyoko', 'maeyoko', 'gupa']
+  chigau: ['gupa', 'ueyoko', 'maeyoko']
 };
 // カメラ：cy＝見せる範囲の中心の高さ、span＝高さ、wspan＝幅、az＝少し斜めから見る角度（度）
 const CAMS = {

@@ -3,7 +3,10 @@
   "title": "まねっこ あそび",
   "desc": "画面の人のポーズを、大人と並んで一緒にまねする。",
   "url": "https://mane-asobi.vbw.workers.dev/",
-  "order": [9],
+  "order": [
+    9,
+    3
+  ],
   "icon": "mane",
   "thumb": "",
   "group": "main",
