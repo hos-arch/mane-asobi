@@ -600,7 +600,7 @@ const A = {
   yoko:   s => ({ u: V(s, 1, 0.04, 0), f: V(s, 1, 0.05, 0.02), F: null, N: V(s, 0, 0, 1), h: 'flat' }),
   mae:    s => ({ u: V(s, 0.08, -0.04, 1), f: V(s, 0.02, 0, 1), F: null, N: V(s, 0, -1, 0), h: 'flat' }),
   atama:  s => Object.assign(ik(s, [0.04, 1.13, 0.02], [1, 0.5, 0.1]), { F: V(s, -1, 0.2, 0), N: V(s, 0, -1, 0), h: 'flat' }),
-  kata:   s => Object.assign(ik(s, [0.12, 0.885, 0.04], [1, -0.9, 0.2]), { F: V(s, 0, -0.3, -1), N: V(s, 0, -1, 0.25), h: 'flat' }),
+  kata:   s => Object.assign(ik(s, [-0.1, 0.885, 0.1], [1, -0.9, 0.2]), { F: V(s, 0, -0.3, -1), N: V(s, 0, -1, 0.25), h: 'flat' }),
   raise:  (s, h) => Object.assign(ik(s, [0.25, 1.02, 0.07], [1, -1, 0.25]), { F: V(s, 0.08, 1, 0), N: V(s, 0, 0, 1), h: h || 'pa' })
 };
 function armPose(fn, s, h){ const a = fn(s, h); if (!a.F) a.F = a.f.clone(); return Object.assign(a, HAND_copy(a.h)); }
