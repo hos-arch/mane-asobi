@@ -212,7 +212,7 @@ button:focus-visible{outline:3px solid #e0b24a;outline-offset:2px}
           <button class="opt" data-set="tspd" data-v="slow">ゆっくり</button>
           <button class="opt" data-set="tspd" data-v="mid">ふつう</button>
         </div>
-        <p class="note">ポーズごとに3回くりかえしたあと、「できた」「もう一回」のボタンが出ます。ゆっくり：形になるまで約1.8秒。たいそうは、1つのポーズがゆっくり約4秒、ふつう約3秒。</p>
+        <p class="note">ポーズごとに3回くりかえしたあと、「できた」「もう一回」のボタンが出ます。ゆっくり：形になるまで約1.8秒。ふつう：約1秒。</p>
       </div>
                 </section>
 
@@ -369,7 +369,8 @@ function playStep(step, when){
 // ---- 選んだ曲（端末の中だけ。保存も送信もしない）----
 let files = [], fileIdx = 0, audioEl = null;
 function fileStat(){
-  $('fileStat').textContent = files.length ? '選んだ曲：' + files.length + '曲（順番に流れます）' : '選んだ曲はありません';
+  const el = $('fileStat'); if (!el) return;   // 9-3版には曲を選ぶ欄がない
+  el.textContent = files.length ? '選んだ曲：' + files.length + '曲（順番に流れます）' : '選んだ曲はありません';
 }
 function stopFile(){ if (audioEl){ audioEl.pause(); } }
 function playFile(){
